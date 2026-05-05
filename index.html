@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BodyLog — 体型・運動記録</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BodyLog">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#0e0e12">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0e12; --surface: #17171e; --surface2: #1f1f28; --border: #2a2a38;
+    --accent: #c8f56a; --accent2: #7c6af5; --text: #f0f0f8; --muted: #888899;
+    --danger: #ff6b6b; --radius: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; padding-bottom: 80px; }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .logo { font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--accent); letter-spacing: -0.5px; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); display: flex; z-index: 100; }
+  nav button { flex: 1; background: none; border: none; color: var(--muted); padding: 12px 4px 16px; font-size: 10px; font-family: 'DM Sans', sans-serif; font-weight: 500; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; transition: color 0.2s; }
+  nav button.active { color: var(--accent); }
+  nav button svg { width: 22px; height: 22px; }
+  .page { display: none; padding: 20px; }
+  .page.active { display: block; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .card-title { font-family: 'DM Serif Display', serif; font-size: 18px; margin-bottom: 16px; color: var(--text); }
+  .card-title-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .card-title-row .card-title { margin-bottom: 0; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; }
+  .field input, .field select, .field textarea { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 15px; outline: none; transition: border-color 0.2s; }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent2); }
+  .field select option { background: var(--surface2); }
+  .field textarea { resize: vertical; min-height: 70px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 20px; border-radius: 12px; border: none; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600; cursor: pointer; transition: transform 0.15s; width: 100%; }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--accent); color: #111; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); font-size: 13px; padding: 8px 14px; width: auto; }
+  .btn-sm { padding: 8px 14px; font-size: 13px; width: auto; border-radius: 8px; }
+  .section-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+  .history-item { background: var(--surface2); border-radius: 12px; padding: 14px; margin-bottom: 10px; border: 1px solid var(--border); }
+  .history-date { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .history-detail { font-size: 14px; line-height: 1.6; }
+  .photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .photo-slot { aspect-ratio: 3/4; background: var(--surface2); border: 1.5px dashed var(--border); border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; position: relative; }
+  .photo-slot img { width: 100%; height: 100%; object-fit: cover; }
+  .photo-slot .photo-label { font-size: 11px; color: var(--muted); margin-top: 8px; font-weight: 500; }
+  .photo-slot .photo-add { color: var(--muted); }
+  .photo-slot .photo-del { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,0.7); border: none; border-radius: 50%; width: 26px; height: 26px; color: #fff; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border-radius: var(--radius); padding: 20px; width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .modal-title { font-family: 'DM Serif Display', serif; font-size: 20px; }
+  .modal-close { background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; }
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .compare-slot { aspect-ratio: 3/4; background: var(--surface2); border-radius: 10px; overflow: hidden; position: relative; border: 1px solid var(--border); }
+  .compare-slot img { width: 100%; height: 100%; object-fit: cover; }
+  .compare-slot-label { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent,rgba(0,0,0,0.8)); padding: 20px 10px 8px; font-size: 11px; font-weight: 600; color: #fff; text-align: center; }
+  .compare-slot-empty { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--muted); font-size: 13px; text-align: center; padding: 16px; }
+  select.compare-select { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 13px; margin-bottom: 8px; }
+  .mini-bar-chart { display: flex; align-items: flex-end; gap: 6px; height: 80px; margin-top: 10px; }
+  .bar-col { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; }
+  .bar-fill { background: var(--accent2); border-radius: 4px 4px 0 0; width: 100%; min-height: 4px; transition: height 0.4s; }
+  .bar-fill.today { background: var(--accent); }
+  .bar-label { font-size: 9px; color: var(--muted); }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 2px; }
+  .tab { padding: 7px 16px; border-radius: 20px; border: 1px solid var(--border); background: none; color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: all 0.2s; }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #111; }
+  .ex-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .ex-item:last-child { border-bottom: none; }
+  .ex-icon { width: 38px; height: 38px; background: rgba(124,106,245,0.15); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+  .ex-info { flex: 1; }
+  .ex-name { font-size: 15px; font-weight: 500; }
+  .ex-detail { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .empty { text-align: center; padding: 40px 20px; color: var(--muted); }
+  .empty p { font-size: 14px; }
+  .highlight-box { background: linear-gradient(135deg,rgba(200,245,106,0.08),rgba(124,106,245,0.08)); border: 1px solid rgba(200,245,106,0.2); border-radius: 14px; padding: 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 14px; }
+  .highlight-num { font-family: 'DM Serif Display', serif; font-size: 36px; color: var(--accent); }
+  .highlight-label { font-size: 13px; color: var(--muted); }
+  input[type="file"] { display: none; }
+
+  /* ===== HABITS ===== */
+  .habit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 10px; }
+  .habit-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 5px; padding: 14px 6px 12px; border-radius: 14px; border: 1.5px solid var(--border);
+    background: var(--surface2); cursor: pointer; transition: all 0.18s; position: relative;
+    font-family: 'DM Sans', sans-serif; -webkit-tap-highlight-color: transparent;
+  }
+  .habit-btn:active { transform: scale(0.93); }
+  .habit-btn.done { border-color: var(--accent); background: rgba(200,245,106,0.1); }
+  .habit-emoji { font-size: 26px; line-height: 1; }
+  .habit-name { font-size: 10px; font-weight: 600; color: var(--muted); text-align: center; line-height: 1.3; word-break: break-all; }
+  .habit-btn.done .habit-name { color: var(--accent); }
+  .habit-check { position: absolute; top: 5px; right: 5px; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); display: none; align-items: center; justify-content: center; font-size: 9px; color: #111; font-weight: 800; }
+  .habit-btn.done .habit-check { display: flex; }
+  .habit-del-btn { position: absolute; top: 4px; left: 4px; background: rgba(255,107,107,0.2); border: none; border-radius: 50%; width: 18px; height: 18px; color: var(--danger); font-size: 13px; cursor: pointer; display: none; align-items: center; justify-content: center; line-height: 1; padding: 0; }
+  .habit-edit-mode .habit-del-btn { display: flex; }
+  .habit-edit-mode .habit-btn { animation: wobble 0.35s infinite alternate; }
+  @keyframes wobble { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
+
+  /* ===== CALENDAR ===== */
+  .cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cal-nav { background: none; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 18px; cursor: pointer; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; }
+  .cal-title { font-weight: 600; font-size: 15px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .cal-day-label { text-align: center; font-size: 10px; font-weight: 600; color: var(--muted); padding: 4px 0 6px; }
+  .cal-day { aspect-ratio: 1; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); background: var(--surface2); gap: 1px; }
+  .cal-day.has-data { background: rgba(124,106,245,0.18); color: var(--text); }
+  .cal-day.all-done { background: rgba(200,245,106,0.2); color: var(--accent); font-weight: 700; }
+  .cal-day.today { outline: 2px solid var(--accent2); outline-offset: 1px; color: var(--text); }
+  .cal-day.empty-day { background: transparent; }
+  .cal-legend { display: flex; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
+  .cal-legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+  .cal-legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+  .preset-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .preset-chip { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; color: var(--text); font-size: 12px; cursor: pointer; font-family: 'DM Sans', sans-serif; }
+  .preset-chip:active { background: var(--border); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">BodyLog</div>
+  <div id="headerDate" style="font-size:13px;color:var(--muted)"></div>
+</header>
+
+<!-- ===== HOME ===== -->
+<div id="page-home" class="page active">
+  <div class="highlight-box">
+    <div>
+      <div class="highlight-num" id="homeWeight">--</div>
+      <div class="highlight-label">最新の体重 (kg)</div>
+    </div>
+    <div style="flex:1;text-align:right">
+      <div style="font-size:13px;color:var(--muted)">今週の運動</div>
+      <div style="font-size:22px;font-weight:700;color:var(--accent2)" id="homeExCount">0回</div>
+    </div>
+  </div>
+
+  <!-- HABIT SECTION -->
+  <div class="card">
+    <div class="card-title-row">
+      <div class="card-title">今日のチェック</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn btn-secondary btn-sm" id="habitEditBtn" onclick="toggleHabitEdit()">編集</button>
+        <button class="btn btn-primary btn-sm" onclick="openAddHabit()">＋追加</button>
+      </div>
+    </div>
+    <div class="habit-grid" id="habitGrid"></div>
+    <div id="habitEmpty" style="display:none;text-align:center;padding:24px 0;color:var(--muted);font-size:14px">
+      「＋追加」で習慣ボタンを作ろう！
+    </div>
+  </div>
+
+  <!-- CALENDAR -->
+  <div class="card">
+    <div class="card-title-row">
+      <div class="card-title">月間カレンダー</div>
+    </div>
+    <div class="field" style="margin-bottom:12px">
+      <label>表示する習慣</label>
+      <select id="calHabitSelect" onchange="renderCalendar()">
+        <option value="all">すべて（達成率）</option>
+      </select>
+    </div>
+    <div class="cal-header">
+      <button class="cal-nav" onclick="changeCalMonth(-1)">‹</button>
+      <div class="cal-title" id="calTitle"></div>
+      <button class="cal-nav" onclick="changeCalMonth(1)">›</button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-legend">
+      <div class="cal-legend-item"><div class="cal-legend-dot" style="background:rgba(200,245,106,0.4)"></div>全達成</div>
+      <div class="cal-legend-item"><div class="cal-legend-dot" style="background:rgba(124,106,245,0.3)"></div>一部達成</div>
+    </div>
+  </div>
+
+  <!-- WEIGHT CHART -->
+  <div class="card">
+    <div class="card-title">体重の推移</div>
+    <div class="mini-bar-chart" id="weightChart"></div>
+    <div id="weightChartLabel" style="text-align:center;font-size:12px;color:var(--muted);margin-top:8px"></div>
+  </div>
+
+  <!-- WEEK EXERCISE -->
+  <div class="card">
+    <div class="card-title">今週の運動</div>
+    <div class="mini-bar-chart" id="weekChart"></div>
+    <div style="display:flex;justify-content:space-between;margin-top:4px">
+      <span style="font-size:10px;color:var(--muted)">月</span><span style="font-size:10px;color:var(--muted)">火</span><span style="font-size:10px;color:var(--muted)">水</span><span style="font-size:10px;color:var(--muted)">木</span><span style="font-size:10px;color:var(--muted)">金</span><span style="font-size:10px;color:var(--muted)">土</span><span style="font-size:10px;color:var(--muted)">日</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===== BODY ===== -->
+<div id="page-body" class="page">
+  <div class="card">
+    <div class="card-title">体型サイズを記録</div>
+    <div class="grid2">
+      <div class="field"><label>体重 (kg)</label><input type="number" id="bWeight" step="0.1" placeholder="65.0"></div>
+      <div class="field"><label>身長 (cm)</label><input type="number" id="bHeight" step="0.1" placeholder="170"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>胸囲 (cm)</label><input type="number" id="bChest" step="0.1" placeholder="90"></div>
+      <div class="field"><label>ウエスト (cm)</label><input type="number" id="bWaist" step="0.1" placeholder="75"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>ヒップ (cm)</label><input type="number" id="bHip" step="0.1" placeholder="95"></div>
+      <div class="field"><label>太もも (cm)</label><input type="number" id="bThigh" step="0.1" placeholder="55"></div>
+    </div>
+    <div class="grid3">
+      <div class="field"><label>二の腕 (cm)</label><input type="number" id="bArm" step="0.1" placeholder="28"></div>
+      <div class="field"><label>膝上 (cm)</label><input type="number" id="bAboveKnee" step="0.1" placeholder="45"></div>
+      <div class="field"><label>足首 (cm)</label><input type="number" id="bAnkle" step="0.1" placeholder="22"></div>
+    </div>
+    <div class="field"><label>メモ</label><textarea id="bNote" placeholder="体調など..."></textarea></div>
+    <button class="btn btn-primary" onclick="saveBody()">💾 保存する</button>
+  </div>
+  <div class="card">
+    <div class="card-title">記録履歴</div>
+    <div id="bodyHistory"></div>
+  </div>
+</div>
+
+<!-- ===== PHOTO ===== -->
+<div id="page-photo" class="page">
+  <div class="card">
+    <div class="card-title">写真を追加</div>
+    <div class="field"><label>日付ラベル</label><input type="text" id="photoDate" placeholder="例: 2024年1月1日 (開始)"></div>
+    <div class="field"><label>カテゴリ</label>
+      <select id="photoCategory">
+        <option value="正面">正面</option><option value="側面">側面</option><option value="背面">背面</option><option value="その他">その他</option>
+      </select>
+    </div>
+    <div class="photo-slot" style="aspect-ratio:1;margin-bottom:14px" onclick="document.getElementById('photoInput').click()">
+      <svg width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" class="photo-add"><path d="M4 16l4-4 4 4 4-6 4 8M15 7a2 2 0 11-4 0 2 2 0 014 0z"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg>
+      <div class="photo-label">タップして写真を選択</div>
+    </div>
+    <input type="file" id="photoInput" accept="image/*" onchange="previewPhoto(event)">
+    <div id="photoPreviewWrap" style="display:none;margin-bottom:14px">
+      <img id="photoPreview" style="width:100%;border-radius:10px;max-height:260px;object-fit:cover">
+    </div>
+    <button class="btn btn-primary" onclick="savePhoto()">💾 写真を保存</button>
+  </div>
+  <div class="card">
+    <div class="card-title">ビフォーアフター比較</div>
+    <button class="btn btn-secondary" onclick="openCompare()" style="margin-bottom:14px">📊 比較する</button>
+    <div class="section-label">保存済み写真</div>
+    <div class="photo-grid" id="photoGallery"></div>
+  </div>
+</div>
+
+<!-- ===== EXERCISE ===== -->
+<div id="page-exercise" class="page">
+  <div class="card">
+    <div class="card-title">運動を記録</div>
+    <div class="field"><label>種類</label>
+      <select id="exType">
+        <option>🏃 ランニング</option><option>🚴 サイクリング</option><option>🏋️ 筋トレ</option>
+        <option>🧘 ヨガ</option><option>🏊 水泳</option><option>🚶 ウォーキング</option>
+        <option>⚽ スポーツ</option><option>🤸 その他</option>
+      </select>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>時間 (分)</label><input type="number" id="exDur" placeholder="30"></div>
+      <div class="field"><label>強度</label>
+        <select id="exIntensity"><option value="低">低</option><option value="中" selected>中</option><option value="高">高</option></select>
+      </div>
+    </div>
+    <div class="field"><label>メモ</label><textarea id="exNote" placeholder="例: スクワット 3×15"></textarea></div>
+    <button class="btn btn-primary" onclick="saveExercise()">💾 記録する</button>
+  </div>
+  <div class="card">
+    <div class="card-title">運動履歴</div>
+    <div class="tabs">
+      <button class="tab active" onclick="switchExTab('day',this)">今日</button>
+      <button class="tab" onclick="switchExTab('week',this)">今週</button>
+      <button class="tab" onclick="switchExTab('month',this)">今月</button>
+      <button class="tab" onclick="switchExTab('all',this)">全て</button>
+    </div>
+    <div id="exerciseHistory"></div>
+  </div>
+</div>
+
+<!-- ===== ADD HABIT MODAL ===== -->
+<div class="modal-overlay" id="addHabitModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">習慣ボタンを追加</div>
+      <button class="modal-close" onclick="closeAddHabit()">×</button>
+    </div>
+    <div class="field">
+      <label>絵文字</label>
+      <input type="text" id="newHabitEmoji" placeholder="💧" maxlength="4" style="font-size:24px;text-align:center">
+    </div>
+    <div class="field">
+      <label>名前</label>
+      <input type="text" id="newHabitName" placeholder="例: 水2L, 早寝, 瞑想...">
+    </div>
+    <div class="section-label" style="margin-bottom:8px">よく使う習慣</div>
+    <div class="preset-chips" id="presetChips"></div>
+    <button class="btn btn-primary" onclick="addHabit()">追加する</button>
+  </div>
+</div>
+
+<!-- ===== COMPARE MODAL ===== -->
+<div class="modal-overlay" id="compareModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">ビフォーアフター</div>
+      <button class="modal-close" onclick="closeCompare()">×</button>
+    </div>
+    <div class="field"><label>Before</label><select class="compare-select" id="compareBefore" onchange="updateCompare()"></select></div>
+    <div class="field"><label>After</label><select class="compare-select" id="compareAfter" onchange="updateCompare()"></select></div>
+    <div class="compare-grid">
+      <div class="compare-slot" id="compareBeforeSlot"><div class="compare-slot-empty">写真を選択</div></div>
+      <div class="compare-slot" id="compareAfterSlot"><div class="compare-slot-empty">写真を選択</div></div>
+    </div>
+  </div>
+</div>
+
+<nav>
+  <button class="active" onclick="showPage('home',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>ホーム
+  </button>
+  <button onclick="showPage('body',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="3"/><path d="M12 8v4m0 0l-3 4m3-4l3 4M9 21h6"/></svg>体型
+  </button>
+  <button onclick="showPage('photo',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>写真
+  </button>
+  <button onclick="showPage('exercise',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 010 8h-1M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8zM6 1v3M10 1v3M14 1v3"/></svg>運動
+  </button>
+</nav>
+
+<script>
+// ===== STATE =====
+let state = JSON.parse(localStorage.getItem('bodylog') || '{}');
+state.body = state.body || [];
+state.photos = state.photos || [];
+state.exercise = state.exercise || [];
+state.habits = state.habits || [];
+state.habitLog = state.habitLog || {};
+
+let currentExTab = 'day';
+let photoData = null;
+let habitEditMode = false;
+let calYear, calMonth;
+
+const PRESETS = [['💧','水2L'],['🥗','野菜'],['😴','早寝'],['🧘','瞑想'],['💊','サプリ'],['🚶','散歩'],['📖','読書'],['🍳','自炊'],['🚫','お酒なし'],['☀️','朝活'],['🏃','ランニング'],['🧴','スキンケア']];
+
+function save() { localStorage.setItem('bodylog', JSON.stringify(state)); }
+function todayStr() { return new Date().toISOString().slice(0,10); }
+function formatDate(d) { return new Date(d+'T00:00:00').toLocaleDateString('ja-JP',{month:'short',day:'numeric'}); }
+function formatDateTime(iso) { const dt=new Date(iso); return dt.toLocaleDateString('ja-JP',{month:'short',day:'numeric'})+' '+dt.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}); }
+
+// ===== NAV =====
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  btn.classList.add('active');
+  if (id==='home') { renderHome(); renderHabits(); renderCalendar(); }
+  if (id==='body') renderBodyHistory();
+  if (id==='photo') renderGallery();
+  if (id==='exercise') renderExercise();
+}
+
+// ===== HABITS =====
+function renderHabits() {
+  const grid = document.getElementById('habitGrid');
+  const empty = document.getElementById('habitEmpty');
+  if (!state.habits.length) { grid.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display='none';
+  const today = todayStr();
+  const log = state.habitLog[today] || {};
+  grid.className = 'habit-grid' + (habitEditMode?' habit-edit-mode':'');
+  grid.innerHTML = state.habits.map(h => {
+    const done = !!log[h.id];
+    return `<div class="habit-btn${done?' done':''}" onclick="toggleHabit('${h.id}')">
+      <button class="habit-del-btn" onclick="event.stopPropagation();deleteHabit('${h.id}')">×</button>
+      <div class="habit-check">✓</div>
+      <div class="habit-emoji">${h.emoji}</div>
+      <div class="habit-name">${h.name}</div>
+    </div>`;
+  }).join('');
+  syncCalHabitSelect();
+}
+
+function toggleHabit(id) {
+  if (habitEditMode) return;
+  const today = todayStr();
+  if (!state.habitLog[today]) state.habitLog[today] = {};
+  state.habitLog[today][id] = !state.habitLog[today][id];
+  save(); renderHabits(); renderCalendar();
+}
+
+function toggleHabitEdit() {
+  habitEditMode = !habitEditMode;
+  document.getElementById('habitEditBtn').textContent = habitEditMode ? '完了' : '編集';
+  renderHabits();
+}
+
+function openAddHabit() {
+  document.getElementById('presetChips').innerHTML = PRESETS.map(([e,n]) =>
+    `<button class="preset-chip" onclick="fillPreset('${e}','${n}')">${e} ${n}</button>`
+  ).join('');
+  document.getElementById('addHabitModal').classList.add('open');
+}
+function closeAddHabit() { document.getElementById('addHabitModal').classList.remove('open'); }
+
+function fillPreset(e,n) {
+  document.getElementById('newHabitEmoji').value = e;
+  document.getElementById('newHabitName').value = n;
+}
+
+function addHabit() {
+  const emoji = document.getElementById('newHabitEmoji').value.trim() || '⭐';
+  const name = document.getElementById('newHabitName').value.trim();
+  if (!name) { alert('名前を入力してください'); return; }
+  state.habits.push({ id: 'h'+Date.now(), emoji, name });
+  save();
+  document.getElementById('newHabitEmoji').value='';
+  document.getElementById('newHabitName').value='';
+  closeAddHabit(); renderHabits(); renderCalendar();
+}
+
+function deleteHabit(id) {
+  if (!confirm('このボタンを削除しますか？')) return;
+  state.habits = state.habits.filter(h=>h.id!==id);
+  Object.keys(state.habitLog).forEach(d=>{ if(state.habitLog[d]) delete state.habitLog[d][id]; });
+  save(); renderHabits(); renderCalendar();
+}
+
+// ===== CALENDAR =====
+function syncCalHabitSelect() {
+  const sel = document.getElementById('calHabitSelect');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="all">すべて（達成率）</option>' +
+    state.habits.map(h=>`<option value="${h.id}">${h.emoji} ${h.name}</option>`).join('');
+  if (cur && [...sel.options].some(o=>o.value===cur)) sel.value = cur;
+}
+
+function changeCalMonth(dir) {
+  calMonth += dir;
+  if (calMonth<0){calMonth=11;calYear--;}
+  if (calMonth>11){calMonth=0;calYear++;}
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const now = new Date();
+  if (calYear===undefined){calYear=now.getFullYear();calMonth=now.getMonth();}
+  document.getElementById('calTitle').textContent = `${calYear}年${calMonth+1}月`;
+  const sel = document.getElementById('calHabitSelect');
+  const selectedHabit = sel ? sel.value : 'all';
+  const firstDay = new Date(calYear, calMonth, 1);
+  const lastDay = new Date(calYear, calMonth+1, 0);
+  const startDow = (firstDay.getDay()+6)%7;
+  const today = todayStr();
+  const labels = ['月','火','水','木','金','土','日'];
+  let html = labels.map(l=>`<div class="cal-day-label">${l}</div>`).join('');
+  for(let i=0;i<startDow;i++) html+=`<div class="cal-day empty-day"></div>`;
+  for(let d=1;d<=lastDay.getDate();d++){
+    const ds=`${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const log=state.habitLog[ds]||{};
+    const isToday=ds===today;
+    let cls='cal-day', inner=`<span>${d}</span>`;
+    if(state.habits.length>0){
+      if(selectedHabit==='all'){
+        const total=state.habits.length, done=state.habits.filter(h=>log[h.id]).length;
+        if(done>0&&done===total) cls+=' all-done';
+        else if(done>0) cls+=' has-data';
+        if(done>0) inner+=`<div style="font-size:9px;opacity:0.85">${done}/${total}</div>`;
+      } else {
+        const h=state.habits.find(h=>h.id===selectedHabit);
+        if(h&&log[h.id]){cls+=' all-done';inner+=`<div style="font-size:12px">${h.emoji}</div>`;}
+      }
+    }
+    if(isToday) cls+=' today';
+    html+=`<div class="${cls}">${inner}</div>`;
+  }
+  document.getElementById('calGrid').innerHTML=html;
+}
+
+// ===== HOME =====
+function renderHome(){
+  const bodies=state.body.slice().sort((a,b)=>b.date.localeCompare(a.date));
+  document.getElementById('homeWeight').textContent=bodies.length?(bodies[0].weight||'--'):'--';
+  const now=new Date(), mon=new Date(now);
+  mon.setDate(now.getDate()-((now.getDay()+6)%7));mon.setHours(0,0,0,0);
+  document.getElementById('homeExCount').textContent=state.exercise.filter(e=>new Date(e.date)>=mon).length+'回';
+  const wData=bodies.slice(0,7).reverse();
+  const chartEl=document.getElementById('weightChart');
+  if(!wData.length){chartEl.innerHTML='<span style="color:var(--muted);font-size:13px;margin:auto">データなし</span>';document.getElementById('weightChartLabel').textContent='';return;}
+  const weights=wData.map(b=>parseFloat(b.weight)||0),max=Math.max(...weights),min=Math.min(...weights),range=max-min||1;
+  chartEl.innerHTML=wData.map((b,i)=>{
+    const h=20+((parseFloat(b.weight)||0)-min)/range*55;
+    return `<div class="bar-col"><div style="font-size:10px;color:var(--muted)">${parseFloat(b.weight)||''}</div><div class="bar-fill${i===wData.length-1?' today':''}" style="height:${h}px"></div><div class="bar-label">${formatDate(b.date)}</div></div>`;
+  }).join('');
+  if(wData.length>1){
+    const diff=(parseFloat(wData[wData.length-1].weight)-parseFloat(wData[0].weight)).toFixed(1);
+    document.getElementById('weightChartLabel').textContent=`直近${wData.length}回: ${diff>0?'+':''}${diff}kg`;
+  }
+  document.getElementById('weekChart').innerHTML=[0,1,2,3,4,5,6].map(d=>{
+    const day=new Date(mon);day.setDate(mon.getDate()+d);
+    const ds=day.toISOString().slice(0,10);
+    const count=state.exercise.filter(e=>e.date.slice(0,10)===ds).length;
+    const h=count?20+Math.min(count*20,55):4;
+    return `<div class="bar-col"><div class="bar-fill${ds===todayStr()?' today':''}" style="height:${h}px;opacity:${count?1:0.25}"></div></div>`;
+  }).join('');
+}
+
+// ===== BODY =====
+function saveBody(){
+  const f=id=>document.getElementById(id).value;
+  const entry={date:todayStr(),savedAt:new Date().toISOString(),weight:f('bWeight'),height:f('bHeight'),chest:f('bChest'),waist:f('bWaist'),hip:f('bHip'),thigh:f('bThigh'),arm:f('bArm'),aboveKnee:f('bAboveKnee'),ankle:f('bAnkle'),note:f('bNote')};
+  if(!entry.weight&&!entry.chest&&!entry.waist&&!entry.arm){alert('少なくとも1つ入力してください');return;}
+  state.body.push(entry);save();
+  ['bWeight','bHeight','bChest','bWaist','bHip','bThigh','bArm','bAboveKnee','bAnkle','bNote'].forEach(id=>document.getElementById(id).value='');
+  renderBodyHistory();alert('✅ 保存しました！');
+}
+function renderBodyHistory(){
+  const el=document.getElementById('bodyHistory');
+  const sorted=state.body.slice().sort((a,b)=>b.savedAt.localeCompare(a.savedAt));
+  if(!sorted.length){el.innerHTML='<div class="empty"><p>まだ記録がありません</p></div>';return;}
+  el.innerHTML=sorted.map((b,i)=>{
+    const idx=state.body.indexOf(sorted[i]);
+    const parts=[];
+    if(b.weight)parts.push(`体重 <b>${b.weight}kg</b>`);if(b.height)parts.push(`身長 ${b.height}cm`);
+    if(b.chest)parts.push(`胸 ${b.chest}cm`);if(b.waist)parts.push(`ウエスト ${b.waist}cm`);
+    if(b.hip)parts.push(`ヒップ ${b.hip}cm`);if(b.thigh)parts.push(`太もも ${b.thigh}cm`);
+    if(b.arm)parts.push(`二の腕 ${b.arm}cm`);if(b.aboveKnee)parts.push(`膝上 ${b.aboveKnee}cm`);
+    if(b.ankle)parts.push(`足首 ${b.ankle}cm`);
+    return `<div class="history-item"><div class="history-date">${formatDateTime(b.savedAt)}</div><div class="history-detail">${parts.join('　')}</div>${b.note?`<div style="font-size:12px;color:var(--muted);margin-top:4px">${b.note}</div>`:''}<div style="margin-top:8px"><button class="btn btn-danger" onclick="deleteBody(${idx})">削除</button></div></div>`;
+  }).join('');
+}
+function deleteBody(i){if(!confirm('削除しますか？'))return;state.body.splice(i,1);save();renderBodyHistory();}
+
+// ===== PHOTO =====
+function previewPhoto(e){const file=e.target.files[0];if(!file)return;const r=new FileReader();r.onload=ev=>{photoData=ev.target.result;document.getElementById('photoPreview').src=photoData;document.getElementById('photoPreviewWrap').style.display='block';};r.readAsDataURL(file);}
+function savePhoto(){if(!photoData){alert('写真を選択してください');return;}const label=document.getElementById('photoDate').value||formatDate(todayStr()),category=document.getElementById('photoCategory').value;state.photos.push({id:Date.now(),date:todayStr(),label,category,data:photoData});save();photoData=null;document.getElementById('photoPreviewWrap').style.display='none';document.getElementById('photoDate').value='';document.getElementById('photoInput').value='';renderGallery();alert('✅ 写真を保存しました！');}
+function renderGallery(){const el=document.getElementById('photoGallery');if(!state.photos.length){el.innerHTML='<div class="empty" style="grid-column:1/-1"><p>写真がありません</p></div>';return;}el.innerHTML=state.photos.map(p=>`<div class="photo-slot" style="cursor:default"><img src="${p.data}"><button class="photo-del" onclick="deletePhoto(${p.id})">×</button><div style="position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(0,0,0,0.8));padding:20px 8px 6px;font-size:10px;color:#fff;text-align:center">${p.label}<br><span style="opacity:0.7">${p.category}</span></div></div>`).join('');}
+function deletePhoto(id){if(!confirm('写真を削除しますか？'))return;state.photos=state.photos.filter(p=>p.id!==id);save();renderGallery();}
+function openCompare(){const opts=state.photos.map(p=>`<option value="${p.id}">${p.label} (${p.category})</option>`).join(''),empty='<option value="">-- 選択 --</option>';document.getElementById('compareBefore').innerHTML=empty+opts;document.getElementById('compareAfter').innerHTML=empty+opts;document.getElementById('compareBeforeSlot').innerHTML='<div class="compare-slot-empty">写真を選択</div>';document.getElementById('compareAfterSlot').innerHTML='<div class="compare-slot-empty">写真を選択</div>';document.getElementById('compareModal').classList.add('open');}
+function closeCompare(){document.getElementById('compareModal').classList.remove('open');}
+function updateCompare(){const bId=parseInt(document.getElementById('compareBefore').value),aId=parseInt(document.getElementById('compareAfter').value),bP=state.photos.find(p=>p.id===bId),aP=state.photos.find(p=>p.id===aId);document.getElementById('compareBeforeSlot').innerHTML=bP?`<img src="${bP.data}"><div class="compare-slot-label">Before<br>${bP.label}</div>`:'<div class="compare-slot-empty">写真を選択</div>';document.getElementById('compareAfterSlot').innerHTML=aP?`<img src="${aP.data}"><div class="compare-slot-label">After<br>${aP.label}</div>`:'<div class="compare-slot-empty">写真を選択</div>';}
+
+// ===== EXERCISE =====
+function saveExercise(){state.exercise.push({date:new Date().toISOString(),type:document.getElementById('exType').value,duration:document.getElementById('exDur').value,intensity:document.getElementById('exIntensity').value,note:document.getElementById('exNote').value});save();document.getElementById('exDur').value='';document.getElementById('exNote').value='';renderExercise();renderHome();alert('✅ 記録しました！');}
+function switchExTab(tab,btn){currentExTab=tab;document.querySelectorAll('#page-exercise .tab').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderExercise();}
+function renderExercise(){
+  const el=document.getElementById('exerciseHistory');
+  const now=new Date();let filtered=state.exercise.slice();
+  if(currentExTab==='day')filtered=filtered.filter(e=>e.date.slice(0,10)===todayStr());
+  else if(currentExTab==='week'){const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));mon.setHours(0,0,0,0);filtered=filtered.filter(e=>new Date(e.date)>=mon);}
+  else if(currentExTab==='month'){const ms=new Date(now.getFullYear(),now.getMonth(),1);filtered=filtered.filter(e=>new Date(e.date)>=ms);}
+  filtered.sort((a,b)=>b.date.localeCompare(a.date));
+  if(!filtered.length){el.innerHTML='<div class="empty"><p>記録がありません</p></div>';return;}
+  el.innerHTML=filtered.map(e=>{const ri=state.exercise.indexOf(e),icon=e.type.split(' ')[0],name=e.type.split(' ').slice(1).join(' '),detail=[e.duration?e.duration+'分':'',e.intensity?`強度:${e.intensity}`:'']. filter(Boolean).join(' · ');return `<div class="ex-item"><div class="ex-icon">${icon}</div><div class="ex-info"><div class="ex-name">${name}</div><div class="ex-detail">${formatDateTime(e.date)}${detail?' · '+detail:''}</div>${e.note?`<div style="font-size:12px;color:var(--muted);margin-top:2px">${e.note}</div>`:''}</div><button class="btn btn-danger" style="width:auto;padding:6px 10px;font-size:12px" onclick="deleteExercise(${ri})">×</button></div>`;}).join('');
+}
+function deleteExercise(i){if(!confirm('削除しますか？'))return;state.exercise.splice(i,1);save();renderExercise();renderHome();}
+
+// ===== SERVICE WORKER =====
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js"); });
+}
+// ===== INIT =====
+document.getElementById('headerDate').textContent=new Date().toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'short'});
+renderHome();renderHabits();renderCalendar();
+</script>
+</body>
+</html>
